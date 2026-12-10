@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import unicodedata
+import re
 
 #: 分词规则变了，索引缓存必须失效。
-TOKENIZER_VERSION = "tokenizer-2"
+TOKENIZER_VERSION = "tokenizer-3"
 
 #: 中文里几乎不携带信息的字。只用在“查询覆盖率”上，索引照常保留全部词。
 STOP_CHARS = frozenset("的了吗呢是在有和与及或就都也还把被给对从向于个些这那哪什么怎样如何多少几请帮我你他它可以能要想会一下少吧啊呀们么样过得着为所")
@@ -18,8 +19,18 @@ def normalise(text: str) -> str:
 
 
 def tokenize(text: str) -> list[str]:
-    """按空白切词，直接喂给 BM25。"""
-    return normalise(text).split()
+    """中文按相邻两字切（二元组），英文数字按整词切，直接喂给 BM25。"""
+    tokens: list[str] = []
+    for match in re.finditer(r"[\u4e00-\u9fff]+|[a-z0-9]+", normalise(text)):
+        run = match.group()
+        if re.fullmatch(r"[\u4e00-\u9fff]+", run):
+            if len(run) == 1:
+                tokens.append(run)
+            else:
+                tokens.extend(run[i:i + 2] for i in range(len(run) - 1))
+        else:
+            tokens.append(run)
+    return tokens
 
 
 def content_tokens(text: str) -> list[str]:
