@@ -15,15 +15,19 @@ from .chunker import CHUNKER_VERSION, Chunk, chunk_documents
 from .loader import Document, load_knowledge_base
 from .tokenizer import TOKENIZER_VERSION, tokenize
 
-INDEX_VERSION = "bm25-3"
+INDEX_VERSION = "bm25-5"
 K1 = 1.5
 B = 0.75
 
 
 def content_key(kb_dir: Path) -> str:
-    """缓存键：三个版本号拼起来哈希一下。改了切块或分词，键就变，缓存自动失效。"""
+    """缓存键：版本号 + 知识库全部文件内容，任何一处变了缓存就失效。"""
     digest = hashlib.sha256()
     digest.update(("%s|%s|%s\n" % (INDEX_VERSION, CHUNKER_VERSION, TOKENIZER_VERSION)).encode())
+    for path in sorted(kb_dir.rglob("*")):
+        if path.is_file():
+            digest.update(path.name.encode("utf-8"))
+            digest.update(path.read_bytes())
     return digest.hexdigest()
 
 
@@ -157,8 +161,8 @@ class BM25Index:
 
 
 def build_index(kb_dir: Path) -> BM25Index:
-    documents, warnings = load_knowledge_base(kb_dir)
-    chunks = list({chunk.doc_id: chunk for chunk in chunk_documents(documents)}.values())
+    documents, warnings = load_knowledge_base(kb_dir)    
+    chunks = chunk_documents(documents)
     docs_meta = {document.doc_id: document.meta() for document in documents}
     aliases = build_alias_table(documents)
     texts = {document.doc_id: document.text for document in documents}
