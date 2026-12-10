@@ -91,9 +91,9 @@ class DataTools:
         row = self.conn.execute(
             """
             SELECT COALESCE(SUM(amount_cents), 0),
-                   COALESCE(SUM(CASE WHEN is_refund = 1 THEN amount_cents END), 0),
-                   COUNT(*),
-                   COALESCE(SUM(qty), 0)
+                    COALESCE(SUM(CASE WHEN is_refund = 1 THEN amount_cents END), 0),
+                    COUNT(DISTINCT CASE WHEN is_refund = 0 THEN order_id END),
+                    COALESCE(SUM(CASE WHEN is_refund = 0 THEN qty ELSE -qty END), 0)
             FROM sales_clean WHERE %s
             """
             % where,
