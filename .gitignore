@@ -4,3 +4,4 @@
 .venv/
 var/
 .cache/
+pytest-of-*
